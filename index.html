@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DoomNotes</title>
+<style>
+  :root {
+    --cafe-noir: #4C3D19;
+    --kombu: #354024;
+    --moss: #889063;
+    --tan: #CFBB99;
+    --bone: #E5D7C4;
+    --font: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: var(--font);
+    font-weight: 700;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .bg {
+    position: fixed;
+    inset: 0;
+    background-color: #eae6dc;
+    background-image:
+      linear-gradient(rgba(136,144,99,0.18) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(136,144,99,0.18) 1px, transparent 1px);
+    background-size: 18px 18px;
+    z-index: 0;
+  }
+
+  .bg::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 28% 22%, rgba(255,255,255,0.22) 0%, transparent 50%),
+      radial-gradient(ellipse at 72% 68%, rgba(180,168,148,0.18) 0%, transparent 45%),
+      radial-gradient(ellipse at 52% 48%, rgba(255,255,255,0.1) 0%, transparent 38%);
+  }
+
+  header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    top: 6%;
+    left: 0;
+    z-index: 100;
+    pointer-events: none;
+  }
+
+  .logo {
+    font-family: var(--font);
+    font-weight: 700;
+    font-size: 2.6rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    background: linear-gradient(100deg,
+      var(--cafe-noir) 0%,
+      var(--kombu) 25%,
+      var(--moss) 52%,
+      var(--tan) 78%,
+      var(--cafe-noir) 100%
+    );
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* Stack */
+  .stack {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 680px;
+    z-index: 10;
+  }
+
+  .card-layer {
+    position: absolute;
+    width: 100%;
+    left: 0;
+    transition: transform 0.6s cubic-bezier(0.34, 1.15, 0.64, 1),
+                opacity 0.6s ease,
+                top 0.6s cubic-bezier(0.34, 1.15, 0.64, 1);
+    transform-origin: center center;
+  }
+
+  /* Receding prev card — small, above, very faded */
+  .card-layer.prev {
+    top: -52px;
+    transform: scale(0.78);
+    opacity: 0.18;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* Active card — full size, center */
+  .card-layer.active {
+    top: 0;
+    transform: scale(1);
+    opacity: 1;
+    z-index: 10;
+  }
+
+  /* Next card peeking below */
+  .card-layer.next {
+    top: auto;
+    bottom: -54px;
+    transform: scale(0.82);
+    opacity: 0.25;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* Outgoing: fly back and up */
+  @keyframes recede {
+    0%   { transform: scale(1); opacity: 1; top: 0; }
+    35%  { transform: scale(0.94) translateY(-12px); opacity: 0.85; }
+    100% { transform: scale(0.72) translateY(-80px); opacity: 0; }
+  }
+
+  /* Incoming: rise from below */
+  @keyframes emerge {
+    0%   { transform: scale(0.82) translateY(42px); opacity: 0.25; }
+    100% { transform: scale(1) translateY(0); opacity: 1; }
+  }
+
+  .card-layer.animating-out {
+    animation: recede 0.52s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+    z-index: 15;
+    pointer-events: none;
+  }
+
+  .card-layer.animating-in {
+    animation: emerge 0.55s 0.16s cubic-bezier(0.34, 1.15, 0.64, 1) both;
+  }
+
+  .card {
+    background: rgba(247, 243, 236, 0.98);
+    border-radius: 18px;
+    padding: 40px 44px 36px;
+    box-shadow:
+      0 10px 40px rgba(76, 61, 25, 0.20),
+      0 2px 8px rgba(76, 61, 25, 0.08),
+      inset 0 1px 0 rgba(255,255,255,0.7);
+  }
+
+  .card-number {
+    font-size: 0.65rem;
+    letter-spacing: 0.22em;
+    color: var(--moss);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .card-prompt {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--kombu);
+    margin-bottom: 28px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .takeaways { display: flex; flex-direction: column; gap: 16px; }
+
+  .takeaway-row { display: flex; align-items: flex-start; gap: 10px; }
+
+  .bullet-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #cdc5b4;
+    flex-shrink: 0;
+    margin-top: 11px;
+    transition: background 0.35s ease;
+  }
+
+  .bullet-dot.filled { background: var(--moss); }
+
+  textarea.takeaway-input {
+    flex: 1;
+    border: none;
+    border-bottom: 1.5px solid #d6cebd;
+    outline: none;
+    font-family: var(--font);
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--cafe-noir);
+    padding: 10px 0;
+    background: transparent;
+    resize: none;
+    line-height: 1.5;
+    transition: border-color 0.22s;
+    overflow: hidden;
+  }
+
+  textarea.takeaway-input::placeholder { color: #bbb5a5; font-weight: 400; }
+  textarea.takeaway-input:focus { border-bottom-color: var(--kombu); }
+  textarea.takeaway-input:disabled { color: var(--moss); border-bottom-color: transparent; }
+
+  .card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 28px;
+  }
+
+  .progress-pips { display: flex; gap: 5px; }
+
+  .pip {
+    width: 20px; height: 3px;
+    border-radius: 2px;
+    background: #ddd4c2;
+    transition: background 0.3s;
+  }
+
+  .pip.active { background: var(--moss); }
+
+  .check-btn {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    border: 2px solid #d6cebd;
+    background: transparent;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.32s cubic-bezier(0.34, 1.4, 0.64, 1);
+    color: #ccc;
+    flex-shrink: 0;
+  }
+
+  .check-btn.ready {
+    border-color: var(--moss);
+    color: var(--moss);
+    transform: scale(1.1);
+  }
+
+  .check-btn.done {
+    background: var(--moss);
+    border-color: var(--moss);
+    color: #fff;
+    transform: scale(1.18);
+  }
+
+  .check-svg { width: 15px; height: 15px; overflow: visible; }
+
+  .check-path {
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+    stroke-dasharray: 22;
+    stroke-dashoffset: 22;
+    transition: stroke-dashoffset 0.38s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  .check-btn.ready .check-path,
+  .check-btn.done .check-path { stroke-dashoffset: 0; }
+
+  /* Tiny hint */
+  .hint {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--moss);
+    opacity: 0.55;
+    z-index: 20;
+  }
+</style>
+</head>
+<body>
+
+<div class="bg"></div>
+
+<header>
+  <div class="logo">DoomNotes</div>
+</header>
+
+<div class="stack" id="stack"></div>
+
+<div class="hint">start remembering your doomscrolls.</div>
+
+<script>
+  let currentIndex = 0;
+
+  const prompts = [
+    "what did you actually learn?",
+    "what stuck with you?",
+    "what will you remember?",
+    "distill it down.",
+    "three things. go.",
+  ];
+
+  const phGroups = [
+    ["what surprised you most?", "something you'd tell a friend", "one thing you'll remember"],
+    ["key idea from this one", "what changed your mind?", "a detail worth keeping"],
+    ["first takeaway", "second takeaway", "third takeaway"],
+    ["something unexpected", "a fact worth sharing", "what you'll use"],
+  ];
+
+  function ph(i) { return phGroups[i % phGroups.length]; }
+  function pr(i) { return prompts[i % prompts.length]; }
+
+  function buildCard(index, locked) {
+    const w = document.createElement('div');
+    w.className = 'card-layer';
+    w.dataset.index = index;
+
+    if (locked) {
+      w.innerHTML = `
+        <div class="card">
+          <div class="card-number">log — #${String(index+1).padStart(3,'0')}</div>
+          <div class="card-prompt">${pr(index)}</div>
+          <div class="takeaways">
+            ${[0,1,2].map(()=>`
+              <div class="takeaway-row">
+                <div class="bullet-dot filled"></div>
+                <div style="flex:1;padding:6px 0;font-size:0.82rem;color:#b5af9f;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-weight:700;border-bottom:1.5px solid transparent;">—</div>
+              </div>`).join('')}
+          </div>
+          <div class="card-footer">
+            <div class="progress-pips">
+              <div class="pip active"></div><div class="pip active"></div><div class="pip active"></div>
+            </div>
+            <button class="check-btn done" style="pointer-events:none">
+              <svg class="check-svg" viewBox="0 0 15 15">
+                <path class="check-path" d="M2 7.5 l3.5 3.5 l7.5 -7.5" style="stroke-dashoffset:0"/>
+              </svg>
+            </button>
+          </div>
+        </div>`;
+      return w;
+    }
+
+    const p = ph(index);
+    w.innerHTML = `
+      <div class="card">
+        <div class="card-number">log — #${String(index+1).padStart(3,'0')}</div>
+        <div class="card-prompt">${pr(index)}</div>
+        <div class="takeaways">
+          ${[0,1,2].map(i=>`
+            <div class="takeaway-row">
+              <div class="bullet-dot" data-dot="${i}"></div>
+              <textarea class="takeaway-input" rows="1" placeholder="${p[i]}" data-field="${i}"></textarea>
+            </div>`).join('')}
+        </div>
+        <div class="card-footer">
+          <div class="progress-pips">
+            <div class="pip" data-pip="0"></div>
+            <div class="pip" data-pip="1"></div>
+            <div class="pip" data-pip="2"></div>
+          </div>
+          <button class="check-btn">
+            <svg class="check-svg" viewBox="0 0 15 15">
+              <path class="check-path" d="M2 7.5 l3.5 3.5 l7.5 -7.5"/>
+            </svg>
+          </button>
+        </div>
+      </div>`;
+
+    w.querySelectorAll('textarea').forEach(ta => {
+      ta.addEventListener('input', () => {
+        ta.style.height = 'auto';
+        ta.style.height = ta.scrollHeight + 'px';
+        syncState(w);
+      });
+    });
+
+    w.querySelector('.check-btn').addEventListener('click', () => {
+      if (countFilled(w) === 3) doAdvance(w);
+    });
+
+    return w;
+  }
+
+  function countFilled(w) {
+    let n = 0;
+    w.querySelectorAll('textarea').forEach(t => { if (t.value.trim()) n++; });
+    return n;
+  }
+
+  function syncState(w) {
+    const n = countFilled(w);
+    w.querySelectorAll('[data-dot]').forEach((d,i) => d.classList.toggle('filled', i < n));
+    w.querySelectorAll('[data-pip]').forEach((d,i) => d.classList.toggle('active', i < n));
+    const btn = w.querySelector('.check-btn');
+    btn.classList.toggle('ready', n === 3);
+    btn.classList.remove('done');
+  }
+
+  function doAdvance(w) {
+    const btn = w.querySelector('.check-btn');
+    btn.classList.remove('ready');
+    btn.classList.add('done');
+    w.querySelectorAll('textarea').forEach(t => t.disabled = true);
+
+    setTimeout(() => {
+      w.classList.add('animating-out');
+      w.classList.remove('active');
+      setTimeout(() => {
+        currentIndex++;
+        render();
+      }, 430);
+    }, 500);
+  }
+
+  function render() {
+    const stack = document.getElementById('stack');
+    stack.innerHTML = '';
+
+    if (currentIndex > 0) {
+      const prev = buildCard(currentIndex - 1, true);
+      prev.classList.add('prev');
+      stack.appendChild(prev);
+    }
+
+    const active = buildCard(currentIndex, false);
+    active.classList.add('active', 'animating-in');
+    stack.appendChild(active);
+
+    const next = buildCard(currentIndex + 1, false);
+    next.classList.add('next');
+    stack.appendChild(next);
+
+    setTimeout(() => {
+      const f = active.querySelector('textarea');
+      if (f) f.focus();
+    }, 320);
+  }
+
+  render();
+</script>
+</body>
+</html>
